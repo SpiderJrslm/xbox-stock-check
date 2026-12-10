@@ -1,0 +1,41 @@
+name: Xbox Series X stock check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub may run a few minutes late)
+  workflow_dispatch:
+    inputs:
+      test_notification:
+        description: "Send a test notification only"
+        type: boolean
+        default: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install headless browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Check stock
+        run: python check_xbox.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST_NOTIFY: ${{ inputs.test_notification }}
+
+      - name: Save screenshot if the check failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: page.png
+          if-no-files-found: ignore
